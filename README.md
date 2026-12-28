@@ -5,7 +5,8 @@
 An app store for the Commodore Callback 8020 (Sailfish OS, 480×640, D-pad). It installs
 [Weather](https://github.com/TECH4NEWBS-STORE/weather8020), [Podcasts](https://github.com/TECH4NEWBS-STORE/pod8020),
 [Music](https://github.com/TECH4NEWBS-STORE/music8020) and [Tasks](https://github.com/TECH4NEWBS-STORE/tasks8020)
-straight from their GitHub releases, checks for updates and updates them, and itself, with one press.
+straight from their GitHub releases, plus community apps such as [Pure Maps](https://github.com/rinigus/pure-maps)
+from [Chum](https://github.com/sailfishos-chum), checks for updates and updates them, and itself, with one press.
 QML + PyOtherSide.
 
 <p>
@@ -28,10 +29,16 @@ after that the App Store updates itself.
 - For each app it reads the latest GitHub release and picks the `harbour-<app>-<version>-<release>.<arch>.rpm`
   asset that fits the phone (`noarch` or `aarch64`). Answers are cached with ETags, so checking doesn't use up
   GitHub's 60-requests-an-hour limit.
+- Chum apps (`"source": "chum"`): the store reads the phone's Sailfish OS version, downloads the package list of
+  `repo.sailfishos.org/obs/sailfishos:/chum/<major.minor>_<arch>/` (again only when it changed) and works out which of
+  the app's libraries from Chum the phone is missing. Pure Maps, for example, comes with `mapboxgl-qml`, `qmaplibregl`
+  and `s2geometry`. Downloads are checked against the repository's SHA-256 sums. Libraries the phone has from Jolla's
+  own repositories are left alone.
 - The installed version comes from `rpm -q`.
 - Installing: first quietly with `pkcon install-local`. If the phone refuses that, the RPM is handed to
   Sailfish's own installer and you tap **Install**. The store remembers which way works
   (Menu → Install: Automatic / Quiet only / System installer). Menu → Install log shows what happened.
+  An app with several packages goes in one `pkcon` call, or one installer prompt per package, libraries first.
 - The app runs outside the Sailjail sandbox (`Sandboxing=Disabled`), like Storeman and Chum, because
   installing packages isn't possible from inside it.
 
@@ -40,8 +47,11 @@ Up/Down move · OK open the app's page (OK again installs) · 5 check GitHub · 
 0 or Options menu · Back closes the store. App page: Down past the buttons scrolls the text, Left/Back returns.
 
 ## Adding an app
-Add an entry to `apps.json` (`id`, `name`, `package`, `repo`, `summary`, `description`, `icon`) and make sure
-the app's GitHub releases carry the RPM as an asset named `<package>-<version>-<release>.<arch>.rpm`.
+- From GitHub releases: an entry in `apps.json` with `id`, `name`, `package`, `repo`, `summary`, `description`, `icon`;
+  the releases must carry the RPM as an asset named `<package>-<version>-<release>.<arch>.rpm`.
+- From Chum: the same without `repo`, with `"source": "chum"` (and `homepage`). The icon must be a PNG; for apps
+  that only publish an SVG, a rendered copy lives in `icons/apps/` (also bundled in `qml/images/apps/`).
+- Store 0.1.x ignores entries without `repo`, so Chum entries don't confuse older stores.
 
 ## Build / test
 - `./build.sh` → `dist/harbour-store8020-<version>-1.noarch.rpm` (podman, Fedora image with rpm-build).

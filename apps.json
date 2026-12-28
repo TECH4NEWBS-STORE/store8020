@@ -38,6 +38,16 @@
       "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/tasks8020/main/icons/172.png"
     },
     {
+      "id": "puremaps",
+      "name": "Pure Maps",
+      "package": "harbour-pure-maps",
+      "source": "chum",
+      "summary": "Maps, search and turn-by-turn navigation",
+      "description": "Full-featured maps and navigation by rinigus: explore maps, search for addresses and places, get routes with voice guidance. Uses online map services, or offline maps with OSM Scout Server. Installed from Chum, the Sailfish community repository, together with the map libraries it needs.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/store8020/main/icons/apps/puremaps.png",
+      "homepage": "https://github.com/rinigus/pure-maps"
+    },
+    {
       "id": "store8020",
       "name": "App Store",
       "package": "harbour-store8020",

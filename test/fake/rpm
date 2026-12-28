@@ -1,5 +1,13 @@
 #!/bin/sh
-# Fake rpm for the test: "rpm -q --qf FMT pkg..." answers from $FAKE_DIR/db ("name version-release" lines).
+# Fake rpm for the test, backed by $FAKE_DIR/db ("name version-release" lines)
+# and $FAKE_DIR/provides ("capability name" lines):
+#   rpm -q --qf FMT pkg...        installed versions
+#   rpm -q --whatprovides CAP     is CAP installed?
+if [ "$2" = "--whatprovides" ]; then
+  grep -q -F -x -e "$3 $(grep -F "$3 " "$FAKE_DIR/provides" 2>/dev/null | head -1 | cut -d' ' -f2)" "$FAKE_DIR/provides" 2>/dev/null \
+    && { grep -F "$3 " "$FAKE_DIR/provides" | head -1 | cut -d' ' -f2; exit 0; }
+  echo "no package provides $3"; exit 1
+fi
 shift; shift; shift   # -q --qf FMT
 rc=0
 for p in "$@"; do

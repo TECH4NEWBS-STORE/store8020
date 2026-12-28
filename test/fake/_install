@@ -1,6 +1,8 @@
 #!/bin/sh
-# records harbour-x-1.2.3-1.noarch.rpm as installed in $FAKE_DIR/db
-b=$(basename "$1" .rpm); b=${b%.*}            # drop .arch
-rel=${b##*-}; rest=${b%-*}; ver=${rest##*-}; name=${rest%-*}
-grep -v "^$name " "$FAKE_DIR/db" > "$FAKE_DIR/db.new" 2>/dev/null; mv "$FAKE_DIR/db.new" "$FAKE_DIR/db"
-echo "$name $ver-$rel" >> "$FAKE_DIR/db"
+# records NAME-VERSION-RELEASE.ARCH.rpm as installed in $FAKE_DIR/db, and what it provides
+n=$(/usr/bin/rpm -qp --nosignature --qf '%{NAME}' "$1" 2>/dev/null)
+v=$(/usr/bin/rpm -qp --nosignature --qf '%{VERSION}-%{RELEASE}' "$1" 2>/dev/null)
+[ -n "$n" ] || exit 1
+grep -v "^$n " "$FAKE_DIR/db" > "$FAKE_DIR/db.new" 2>/dev/null; mv "$FAKE_DIR/db.new" "$FAKE_DIR/db"
+echo "$n $v" >> "$FAKE_DIR/db"
+/usr/bin/rpm -qp --nosignature --provides "$1" 2>/dev/null | awk -v n="$n" '{print $1" "n}' >> "$FAKE_DIR/provides"

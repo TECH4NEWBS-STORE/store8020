@@ -11,6 +11,7 @@ Item {
         : ""
     property string version: ""
     property string arch: ""
+    property string os: ""
     property var apps: []
     property int updates: 0
     property var settings: ({ method: "auto", works: "", lastCheck: 0, autoCheck: true })
@@ -59,6 +60,7 @@ Item {
         settings = st.settings
         if (st.version) version = st.version
         if (st.arch) arch = st.arch
+        if (st.os) os = st.os
         changed()
     }
 
@@ -139,7 +141,8 @@ Item {
         if (j.stage === "confirm" && j.file && !_opened[j.file]) {
             var o = _opened; o[j.file] = true; _opened = o
             var app = appById(j.id)
-            message(qsTr("Tap Install to finish installing %1").arg(app ? app.name : ""))
+            message(j.steps > 1 ? qsTr("Tap Install (%1 of %2)").arg(j.step).arg(j.steps)
+                                : qsTr("Tap Install to finish installing %1").arg(app ? app.name : ""))
             Qt.openUrlExternally("file://" + j.file)
         }
     }
@@ -177,6 +180,12 @@ Item {
         if (h < 24) return qsTr("%1 h ago").arg(h)
         return qsTr("%1 days ago").arg(Math.floor(h / 24))
     }
+    function sourceText(a) {
+        if (!a) return ""
+        if (a.source === "chum") return qsTr("From Chum, the Sailfish community repository")
+        if (a.source === "repo") return qsTr("From its own package repository")
+        return qsTr("From GitHub releases")
+    }
     function sizeText(b) {
         if (!b) return ""
         if (b < 1024 * 1024) return Math.max(1, Math.round(b / 1024)) + " kB"
@@ -187,7 +196,8 @@ Item {
         if (j.stage === "queued") return qsTr("Waiting…")
         if (j.stage === "download") return qsTr("Downloading %1%").arg(j.pct >= 0 ? j.pct : 0)
         if (j.stage === "install") return qsTr("Installing…")
-        if (j.stage === "confirm") return qsTr("Tap Install on the system prompt")
+        if (j.stage === "confirm") return j.steps > 1 ? qsTr("Tap Install on the system prompt (%1 of %2)").arg(j.step).arg(j.steps)
+                                                      : qsTr("Tap Install on the system prompt")
         return ""
     }
     function statusText(a) {
@@ -195,7 +205,7 @@ Item {
         if (a.status === "update") return qsTr("%1 → %2").arg(a.installed).arg(a.latest)
         if (a.status === "current") return qsTr("Installed · %1").arg(a.installed)
         if (a.status === "installed") return qsTr("Installed · %1").arg(a.installed)
-        if (a.status === "unavailable") return qsTr("Not released yet")
+        if (a.status === "unavailable") return a.why || qsTr("Not released yet")
         if (a.status === "unknown") return qsTr("Press 5 to check GitHub")
         return a.summary
     }

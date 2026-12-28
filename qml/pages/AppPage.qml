@@ -38,7 +38,12 @@ Page {
         return act
     }
     function hint(act) {
-        if (act === "install") return Store.sizeText(app.size) + (app.self ? qsTr(" · the App Store restarts after") : "")
+        if (act === "install") {
+            var n = 0
+            for (var i = 0; i < app.parts.length; i++) if (app.parts[i].needed) n++
+            return Store.sizeText(app.size) + (n > 1 ? qsTr(" · %1 packages").arg(n) : "")
+                + (app.self ? qsTr(" · the App Store restarts after") : "")
+        }
         if (act === "reopen") return qsTr("If the Install prompt went away")
         return ""
     }
@@ -161,7 +166,7 @@ Page {
                     Label {
                         width: parent.width
                         text: !app ? "" : app.latest ? qsTr("Latest: %1").arg(app.latest) + (app.published ? " · " + app.published : "")
-                                                     : app.status === "unavailable" ? qsTr("Not released yet") : qsTr("Latest: unknown")
+                                                     : app.status === "unavailable" ? (app.why || qsTr("Not released yet")) : qsTr("Latest: unknown")
                         font.pixelSize: Theme.fontSizeExtraSmall
                         color: Theme.secondaryHighlightColor
                     }
@@ -251,7 +256,38 @@ Page {
                 }
                 Label {
                     width: parent.width
-                    text: app ? "github.com/" + app.repo : ""
+                    visible: !!app && app.parts.length > 1
+                    text: qsTr("Packages")
+                    font.pixelSize: Theme.fontSizeSmall
+                    color: Theme.highlightColor
+                }
+                Label {
+                    width: parent.width
+                    visible: !!app && app.parts.length > 1
+                    text: {
+                        if (!app) return ""
+                        var l = []
+                        for (var i = app.parts.length - 1; i >= 0; i--) {
+                            var p = app.parts[i]
+                            l.push("• " + p.package + " " + p.version + "  " + Store.sizeText(p.size) + (p.needed ? "" : qsTr(" (installed)")))
+                        }
+                        return l.join("\n")
+                    }
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSizeExtraSmall
+                    color: Theme.secondaryColor
+                }
+                Label {
+                    width: parent.width
+                    text: Store.sourceText(app)
+                    wrapMode: Text.Wrap
+                    font.pixelSize: Theme.fontSizeTiny
+                    color: Theme.secondaryColor
+                }
+                Label {
+                    width: parent.width
+                    text: !app ? "" : app.page ? app.page.replace(/^https?:\/\//, "").replace(/\/releases\/tag\/.*$/, "") : "github.com/" + app.repo
                     font.pixelSize: Theme.fontSizeTiny
                     color: Theme.secondaryColor
                     truncationMode: TruncationMode.Fade

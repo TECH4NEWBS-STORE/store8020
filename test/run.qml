@@ -109,6 +109,31 @@ Item {
             compare(rowIds().indexOf("all"), -1)
             snap("all-current")
 
+            // ----- Pure Maps from Chum: app + the libraries the phone lacks -----
+            // (s2geometry is already "installed", so 3 packages; installer path, one prompt each)
+            var pm = app("puremaps")
+            console.warn("### puremaps " + pm.status + " " + pm.latest + " " + JSON.stringify(pm.parts))
+            compare(pm.status, "get")
+            compare(pm.parts.length, 4)
+            compare(pm.parts[pm.parts.length - 1].package, "harbour-pure-maps")
+            var need = 0
+            for (var q = 0; q < pm.parts.length; q++) if (pm.parts[q].needed) need++
+            compare(need, 3)
+            goRow("puremaps")
+            keyClick(Qt.Key_Return); wait(500)
+            log("puremaps page"); snap("puremaps-page")
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); wait(300); snap("puremaps-packages")
+            for (var u = 0; u < 6 && cur().sel !== 0; u++) { keyClick(Qt.Key_Up); wait(250) }
+            compare(cur().sel, 0)
+            keyClick(Qt.Key_Return)
+            tv(function () { return app("puremaps").job && app("puremaps").job.stage === "confirm" && app("puremaps").job.step === 2 }, 120000)
+            wait(200); snap("puremaps-step2")
+            tv(function () { return !app("puremaps").job }, 60000)
+            wait(300)
+            compare(app("puremaps").status, "current")
+            log("puremaps done " + JSON.stringify(cur().actions)); snap("puremaps-installed")
+            keyClick(Qt.Key_Left); wait(500)
+
             // ----- Back on the home screen is left to Sailfish (not accepted) -----
             keyClick(Qt.Key_Escape); wait(400)
             compare(ps().depth, 1)
@@ -132,8 +157,8 @@ Item {
             keyClick(Qt.Key_0); wait(400)
             compare(ps().depth, 1)
 
-            // ----- the App Store itself: not on GitHub yet -----
-            compare(app("store8020").status, "unavailable")
+            // ----- the App Store itself (released on GitHub; not "installed" in the test) -----
+            compare(app("store8020").status, "get")
             goRow("store8020")
             keyClick(Qt.Key_Return); wait(400)
             log("self " + JSON.stringify(cur().actions)); snap("self")

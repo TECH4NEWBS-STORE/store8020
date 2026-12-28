@@ -1,6 +1,7 @@
 # Store8020 backend: runs inside the app through PyOtherSide.
 # Reads the app list (apps.json in the Store8020 GitHub repo), looks up each
-# app's latest GitHub release, compares it with the version installed on the
+# app's latest GitHub release (or its newest build in Chum, with the libraries
+# it needs), compares it with the version installed on the
 # phone (rpm -q), downloads the RPM and installs it:
 #   1. quietly with "pkcon install-local", when the phone allows that;
 #   2. otherwise by handing the file to Sailfish's own installer (the QML side
@@ -28,7 +29,7 @@ except ImportError:  # allows testing outside the app
             print("send", *args)
     pyotherside = _Stub()
 
-VERSION = "0.1.1"
+VERSION = "0.2.0"
 PACKAGE = "harbour-store8020"
 UA = "Store8020/%s (Sailfish OS; Commodore Callback 8020)" % VERSION
 OWNER_REPO = "TECH4NEWBS-STORE/store8020"
@@ -52,7 +53,7 @@ DEFAULT_SETTINGS = {
 _lock = threading.RLock()
 _settings = dict(DEFAULT_SETTINGS)
 _catalog = []        # list of app dicts from apps.json
-_releases = {}       # repo -> release info (or {"missing": True})
+_releases = {}       # app id -> install plan (see _plan)
 _etags = {}          # url -> [etag, body]
 _installed = {}      # package -> "version-release" or ""
 _jobs = {}           # app id -> job dict while busy
@@ -86,7 +87,7 @@ def _save_settings():
 
 def _save_cache():
     _write_json(os.path.join(CACHE_DIR, "state.json"),
-                {"catalog": _catalog, "releases": _releases, "etags": _etags})
+                {"catalog": _catalog, "plans": _releases, "etags": _etags})
 
 
 def log(msg):
@@ -133,7 +134,7 @@ def _load():
             _settings[k] = s[k]
     c = _read_json(os.path.join(CACHE_DIR, "state.json"), {})
     _catalog = c.get("catalog") or _bundled_catalog()
-    _releases = c.get("releases") or {}
+    _releases = c.get("plans") or {}
     _etags = c.get("etags") or {}
     _loaded = True
 
@@ -263,6 +264,15 @@ def installed_versions(packages):
 
 
 # ---------------------------------------------------------------- catalog
+# Every app gets a "plan": the packages that make it up, newest first known
+# version of each, where to download them. A GitHub app is one package from
+# its latest release; a Chum app is the app plus the libraries it needs from
+# the same repository (only the ones the phone doesn't already have).
+
+def _valid(a):
+    return a.get("id") and a.get("package") and (a.get("repo") or a.get("source") in ("chum", "rpmmd"))
+
+
 def _pick_asset(app, assets):
     pkg = app["package"]
     best = None
@@ -276,14 +286,14 @@ def _pick_asset(app, assets):
         arch = m.group(2)
         if arch not in ("noarch", ARCH):
             continue
-        cand = {"name": n, "url": a.get("browser_download_url", ""), "size": a.get("size", 0),
-                "version": m.group(1), "arch": arch}
+        cand = {"package": pkg, "file": n, "url": a.get("browser_download_url", ""), "size": a.get("size", 0),
+                "version": m.group(1), "arch": arch, "sha256": ""}
         if best is None or vercmp(cand["version"], best["version"]) > 0:
             best = cand
     return best
 
 
-def _fetch_release(app):
+def _github_plan(app):
     url = "%s/repos/%s/releases/latest" % (API, app["repo"])
     try:
         rel = _get_json_cached(url, {"Accept": "application/vnd.github+json"})
@@ -293,12 +303,178 @@ def _fetch_release(app):
         raise
     asset = _pick_asset(app, rel.get("assets") or [])
     return {
+        "source": "github",
         "tag": rel.get("tag_name", ""),
         "notes": (rel.get("body") or "").strip(),
         "published": rel.get("published_at", ""),
         "page": rel.get("html_url", ""),
-        "asset": asset,
+        "parts": [asset] if asset else [],
+        "missing": not asset,
     }
+
+
+# ----- rpm-md repositories (Chum) -----
+CHUM = os.environ.get("STORE8020_CHUM") or "https://repo.sailfishos.org/obs/sailfishos:/chum/{release}_{arch}/"
+_repos = {}      # repo url -> {"primary": href, "pkgs": {name: pkg}, "prov": {capability: name}}
+_phone_prov = {}  # capability -> True/False, from rpm -q --whatprovides (reset on every check)
+
+
+def os_release():
+    """'5.1' for Sailfish OS 5.1.0.x (Chum has one folder per major.minor)."""
+    v = os.environ.get("STORE8020_OSVER", "")
+    if not v:
+        for path in ("/etc/sailfish-release", "/etc/os-release"):
+            try:
+                with open(path, "r") as f:
+                    for line in f:
+                        if line.startswith("VERSION_ID="):
+                            v = line.split("=", 1)[1].strip().strip('"')
+                            break
+            except OSError:
+                pass
+            if v:
+                break
+    parts = v.split(".")
+    return ".".join(parts[:2]) if len(parts) >= 2 else v
+
+
+def _repo_url(app):
+    if app.get("source") == "chum":
+        tpl = CHUM
+    else:
+        tpl = app.get("url", "")
+    rel = os_release()
+    if not rel:
+        raise IOError("Unknown Sailfish OS version")
+    url = tpl.replace("{release}", rel).replace("{arch}", ARCH)
+    return url if url.endswith("/") else url + "/"
+
+
+def _parse_primary(data):
+    import xml.etree.ElementTree as ET
+    C = "{http://linux.duke.edu/metadata/common}"
+    R = "{http://linux.duke.edu/metadata/rpm}"
+    pkgs = {}
+    for _, el in ET.iterparse(__import__("io").BytesIO(data)):
+        if el.tag != C + "package":
+            continue
+        arch = el.findtext(C + "arch")
+        if arch in ("noarch", ARCH):
+            v = el.find(C + "version")
+            fmt = el.find(C + "format")
+            prov = [e.get("name") for e in fmt.findall(R + "provides/" + R + "entry")]
+            prov += [f.text for f in fmt.findall(C + "file") if f.text]
+            req = [e.get("name") for e in fmt.findall(R + "requires/" + R + "entry")
+                   if not e.get("name", "").startswith("rpmlib(")]
+            ck = el.find(C + "checksum")
+            t = el.find(C + "time")
+            p = {"package": el.findtext(C + "name"), "version": "%s-%s" % (v.get("ver"), v.get("rel")),
+                 "arch": arch, "href": el.find(C + "location").get("href"),
+                 "size": int(el.find(C + "size").get("package") or 0),
+                 "sha256": ck.text if ck is not None and ck.get("type") == "sha256" else "",
+                 "summary": el.findtext(C + "summary") or "", "url": el.findtext(C + "url") or "",
+                 "built": int(t.get("build") or 0) if t is not None else 0,
+                 "provides": prov, "requires": req}
+            old = pkgs.get(p["package"])
+            if old is None or vercmp(p["version"], old["version"]) > 0:
+                pkgs[p["package"]] = p
+        el.clear()
+    return pkgs
+
+
+def _repo_index(url):
+    """Package index of an rpm-md repository; downloaded again only when it changed."""
+    md = _get(url + "repodata/repomd.xml").decode("utf-8", "replace")
+    m = re.search(r'<data type="primary">.*?<location href="([^"]+)"', md, re.S)
+    if not m:
+        raise IOError("No package list in %s" % url)
+    href = m.group(1)
+    mem = _repos.get(url)
+    if mem and mem["primary"] == href:
+        return mem
+    import hashlib
+    cache = os.path.join(CACHE_DIR, "repo-" + hashlib.sha1(url.encode("utf-8")).hexdigest()[:12] + ".json")
+    disk = _read_json(cache, {})
+    if disk.get("primary") == href and disk.get("pkgs"):
+        pkgs = disk["pkgs"]
+    else:
+        log("downloading package list %s%s" % (url, href))
+        data = _get(url + href, timeout=60)
+        if href.endswith(".gz"):
+            data = gzip.decompress(data)
+        pkgs = _parse_primary(data)
+        _write_json(cache, {"primary": href, "pkgs": pkgs})
+    prov = {}
+    for name, p in pkgs.items():
+        for c in p["provides"]:
+            prov.setdefault(c, name)
+    _repos[url] = {"primary": href, "pkgs": pkgs, "prov": prov}
+    return _repos[url]
+
+
+def _phone_provides(cap):
+    if cap not in _phone_prov:
+        try:
+            r = subprocess.run(["rpm", "-q", "--whatprovides", cap], stdout=subprocess.PIPE,
+                               stderr=subprocess.PIPE, timeout=20)
+            _phone_prov[cap] = r.returncode == 0
+        except (OSError, subprocess.SubprocessError):
+            _phone_prov[cap] = False
+    return _phone_prov[cap]
+
+
+def _repo_plan(app):
+    url = _repo_url(app)
+    try:
+        idx = _repo_index(url)
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {"missing": True, "why": "No repository for Sailfish OS %s" % os_release()}
+        raise
+    pkgs, prov = idx["pkgs"], idx["prov"]
+    main = pkgs.get(app["package"])
+    if not main:
+        return {"missing": True, "why": "Not in the repository for Sailfish OS %s" % os_release()}
+    # the app and the repo libraries it needs, libraries first
+    inst = {}
+    order, seen = [], set()
+
+    def visit(name):
+        if name in seen:
+            return
+        seen.add(name)
+        for req in pkgs[name]["requires"]:
+            dep = prov.get(req)
+            if not dep or dep == name or dep in seen:
+                continue
+            # a library the phone already has from Jolla's repos stays as it is;
+            # one that came from this repo (installed or not) is part of the app
+            if dep not in inst:
+                inst.update(installed_versions([dep]))
+            if not inst.get(dep) and _phone_provides(req):
+                continue
+            visit(dep)
+        order.append(name)
+
+    visit(app["package"])
+    parts = []
+    for n in order:
+        p = pkgs[n]
+        parts.append({"package": n, "file": os.path.basename(p["href"]), "url": url + p["href"],
+                      "size": p["size"], "version": p["version"], "arch": p["arch"], "sha256": p["sha256"]})
+    return {
+        "source": app.get("source", "rpmmd"), "repoUrl": url,
+        "tag": main["version"], "notes": "",
+        "published": time.strftime("%Y-%m-%d", time.gmtime(main["built"])) if main.get("built") else "",
+        "page": app.get("homepage") or main.get("url", ""),
+        "parts": parts, "missing": False,
+    }
+
+
+def _plan(app):
+    if app.get("repo") and not app.get("source"):
+        return _github_plan(app)
+    return _repo_plan(app)
 
 
 def _icon_file(app):
@@ -327,6 +503,7 @@ def _fetch_icon(app):
 def _icon_url(app):
     cands = [_icon_file(app), os.path.join(APP_DIR, "qml", "images", "apps", app["id"] + ".png"),
              "/usr/share/icons/hicolor/172x172/apps/%s.png" % app["package"],
+             "/usr/share/icons/hicolor/128x128/apps/%s.png" % app["package"],
              "/usr/share/icons/hicolor/86x86/apps/%s.png" % app["package"]]
     for c in cands:
         if os.path.exists(c):
@@ -334,31 +511,65 @@ def _icon_url(app):
     return ""
 
 
+def _all_packages():
+    names = set(a["package"] for a in _catalog)
+    for pl in _releases.values():
+        for p in pl.get("parts") or []:
+            names.add(p["package"])
+    return sorted(names)
+
+
+def _todo(plan):
+    """Parts of a plan the phone still needs: missing or older than the repo's."""
+    out = []
+    for p in plan.get("parts") or []:
+        have = _installed.get(p["package"], "")
+        if not have or have == "?" or vercmp(p["version"], have) > 0:
+            out.append(p)
+    return out
+
+
+def _display(v, repo):
+    if not v or v == "?":
+        return v
+    return v.split("-")[0] if repo else short_version(v)
+
+
 def _app_state(app):
-    rel = _releases.get(app["repo"]) or {}
-    asset = rel.get("asset")
+    plan = _releases.get(app["id"]) or {}
+    parts = plan.get("parts") or []
+    main = parts[-1] if parts else None
     inst = _installed.get(app["package"], "")
-    latest = asset["version"] if asset else ""
-    if rel.get("missing") or (rel and not asset):
+    latest = main["version"] if main else ""
+    todo = _todo(plan)
+    if plan.get("missing"):
         status = "installed" if inst else "unavailable"
-    elif not rel:
+    elif not plan:
         status = "installed" if inst else "unknown"
     elif not inst:
         status = "get"
-    elif inst == "?" or vercmp(latest, inst) > 0:
+    elif todo:
         status = "update"
     else:
         status = "current"
+    repo = plan.get("source") in ("chum", "rpmmd") or (app.get("source") in ("chum", "rpmmd"))
+    shown_inst, shown_latest = _display(inst, repo), _display(latest, repo)
+    if repo and status == "update" and shown_inst == shown_latest:
+        shown_inst, shown_latest = inst, latest   # only the build number changed
     job = _jobs.get(app["id"])
     return {
         "id": app["id"], "name": app.get("name", app["id"]), "package": app["package"],
-        "repo": app["repo"], "summary": app.get("summary", ""), "description": app.get("description", ""),
+        "repo": app.get("repo", ""), "source": "chum" if app.get("source") == "chum" else ("repo" if repo else "github"),
+        "summary": app.get("summary", ""), "description": app.get("description", ""),
         "self": bool(app.get("self")) or app["package"] == PACKAGE,
         "icon": _icon_url(app),
-        "installed": short_version(inst) if inst and inst != "?" else inst,
-        "latest": short_version(latest), "tag": rel.get("tag", ""), "notes": rel.get("notes", ""),
-        "published": (rel.get("published") or "")[:10], "page": rel.get("page", ""),
-        "size": asset["size"] if asset else 0,
+        "installed": shown_inst,
+        "latest": shown_latest, "tag": plan.get("tag", ""), "notes": plan.get("notes", ""),
+        "published": (plan.get("published") or "")[:10], "page": plan.get("page", "") or app.get("homepage", ""),
+        "why": plan.get("why", ""),
+        "size": sum(p["size"] for p in (todo if inst else parts)),
+        "parts": [{"package": p["package"], "version": _display(p["version"], repo),
+                   "size": p["size"], "needed": p in todo} for p in parts],
         "status": status,
         "job": dict(job) if job else None,
     }
@@ -367,49 +578,53 @@ def _app_state(app):
 def state():
     with _lock:
         apps = [_app_state(a) for a in _catalog]
-    return {"apps": apps, "settings": _settings, "version": VERSION, "arch": ARCH,
+    return {"apps": apps, "settings": _settings, "version": VERSION, "arch": ARCH, "os": os_release(),
             "updates": len([a for a in apps if a["status"] == "update"])}
 
 
 def init():
     _load()
-    _installed.update(installed_versions([a["package"] for a in _catalog]))
+    _installed.update(installed_versions(_all_packages()))
     return state()
 
 
 def refresh_installed():
-    _installed.update(installed_versions([a["package"] for a in _catalog]))
+    _installed.update(installed_versions(_all_packages()))
     return state()
 
 
 def check(force=False):
-    """Fetch the app list and every app's latest release from GitHub."""
+    """Fetch the app list and every app's latest version (GitHub releases, Chum)."""
     _load()
     errors = []
+    _phone_prov.clear()
     try:
         if CATALOG_URL.startswith("/"):
             cat = _read_json(CATALOG_URL, {})
         else:
             cat = json.loads(_get(CATALOG_URL + "?t=%d" % int(time.time() // 300)).decode("utf-8"))
-        apps = [a for a in (cat.get("apps") or []) if a.get("id") and a.get("package") and a.get("repo")]
+        apps = [a for a in (cat.get("apps") or []) if _valid(a)]
         if apps and int(cat.get("version", 1)) <= 1:
             with _lock:
                 _catalog[:] = apps
     except Exception as e:
         log("app list: %s" % _nice_error(e))
         errors.append(e)
+    limited = False
     for app in list(_catalog):
+        if limited and app.get("repo") and not app.get("source"):
+            continue
         try:
-            rel = _fetch_release(app)
+            plan = _plan(app)
             with _lock:
-                _releases[app["repo"]] = rel
+                _releases[app["id"]] = plan
         except Exception as e:
-            log("release %s: %s" % (app["repo"], _nice_error(e)))
+            log("check %s: %s" % (app["id"], _nice_error(e)))
             errors.append(e)
             if isinstance(e, RateLimited):
-                break
+                limited = True
         _fetch_icon(app)
-    _installed.update(installed_versions([a["package"] for a in _catalog]))
+    _installed.update(installed_versions(_all_packages()))
     if len(errors) <= len(_catalog) // 2 or not errors:
         _settings["lastCheck"] = int(time.time())
         _save_settings()
@@ -441,27 +656,36 @@ def _job(app_id, **kw):
 def _end_job(app_id, ok, msg):
     with _lock:
         _jobs.pop(app_id, None)
-    _installed.update(installed_versions([a["package"] for a in _catalog]))
+    _installed.update(installed_versions(_all_packages()))
     pyotherside.send("jobDone", {"id": app_id, "ok": ok, "message": msg, "state": state()})
 
 
-def _download(app, asset):
+def _download(app_id, part, done_before, total):
+    """Fetch one package into the cache; progress counts across all of the app's parts."""
+    import hashlib
     d = os.path.join(CACHE_DIR, "packages")
     os.makedirs(d, exist_ok=True)
-    # one package file per app: drop older downloads
-    for n in os.listdir(d):
-        if n.startswith(app["package"] + "-") and n != asset["name"]:
+    for n in os.listdir(d):   # one file per package: drop older downloads
+        if n.startswith(part["package"] + "-") and n != part["file"] and \
+                re.match(re.escape(part["package"]) + r"-\d", n):
             try:
                 os.remove(os.path.join(d, n))
             except OSError:
                 pass
-    path = os.path.join(d, asset["name"])
-    if os.path.exists(path) and asset.get("size") and os.path.getsize(path) == asset["size"]:
+    path = os.path.join(d, part["file"])
+
+    def digest(fn):
+        h = hashlib.sha256()
+        with open(fn, "rb") as f:
+            for chunk in iter(lambda: f.read(65536), b""):
+                h.update(chunk)
+        return h.hexdigest()
+
+    if os.path.exists(path) and part.get("size") and os.path.getsize(path) == part["size"] \
+            and (not part.get("sha256") or digest(path) == part["sha256"]):
         return path
-    _job(app["id"], stage="download", pct=0)
-    part = path + ".part"
-    with _open(asset["url"], timeout=40) as r, open(part, "wb") as f:
-        total = int(r.headers.get("Content-Length") or asset.get("size") or 0)
+    part_path = path + ".part"
+    with _open(part["url"], timeout=40) as r, open(part_path, "wb") as f:
         got, last = 0, 0
         while True:
             chunk = r.read(32768)
@@ -471,54 +695,59 @@ def _download(app, asset):
             got += len(chunk)
             if total and time.time() - last > 0.25:
                 last = time.time()
-                _job(app["id"], stage="download", pct=int(got * 100 / total))
+                _job(app_id, stage="download", pct=min(100, int((done_before + got) * 100 / total)))
         f.flush()
         os.fsync(f.fileno())
-    if asset.get("size") and os.path.getsize(part) != asset["size"]:
-        raise IOError("Download incomplete (%d of %d bytes)" % (os.path.getsize(part), asset["size"]))
-    with open(part, "rb") as f:
+    if part.get("size") and os.path.getsize(part_path) != part["size"]:
+        raise IOError("Download incomplete (%d of %d bytes)" % (os.path.getsize(part_path), part["size"]))
+    with open(part_path, "rb") as f:
         if f.read(4) != b"\xed\xab\xee\xdb":
             raise IOError("The download is not an RPM package")
-    os.replace(part, path)
+    if part.get("sha256") and digest(part_path) != part["sha256"]:
+        raise IOError("Checksum of %s does not match the repository" % part["file"])
+    os.replace(part_path, path)
     return path
 
 
 def _has_version(pkg, want):
     v = installed_versions([pkg]).get(pkg, "")
-    return v and v != "?" and vercmp(v, want) >= 0, v
+    return bool(v and v != "?" and vercmp(v, want) >= 0), v
 
 
-def _try_pkcon(app, path, want):
+def _all_in(parts):
+    return all(_has_version(p["package"], p["version"])[0] for p in parts)
+
+
+def _try_pkcon(app_id, paths, parts):
     exe = shutil.which("pkcon") or "/usr/bin/pkcon"
-    cmd = [exe, "-y", "-p", "install-local", path]
-    log("%s: %s" % (app["id"], " ".join(cmd)))
-    _job(app["id"], stage="install", pct=-1)
+    cmd = [exe, "-y", "-p", "install-local"] + paths
+    log("%s: %s" % (app_id, " ".join(cmd)))
+    _job(app_id, stage="install", pct=-1)
     try:
-        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=300,
+        r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600,
                            stdin=subprocess.DEVNULL)
         out = r.stdout.decode("utf-8", "replace")
         code = r.returncode
     except subprocess.TimeoutExpired:
-        out, code = "timed out after 5 minutes", -1
+        out, code = "timed out after 10 minutes", -1
     except OSError as e:
         out, code = str(e), -1
     tail = [l for l in out.splitlines() if l.strip()][-8:]
     for l in tail:
         log("  pkcon: " + l)
-    ok, v = _has_version(app["package"], want)
-    log("%s: pkcon exit %s, installed now %s" % (app["id"], code, v or "nothing"))
+    ok = _all_in(parts)
+    log("%s: pkcon exit %s, %s" % (app_id, code, "all installed" if ok else "not installed"))
     return ok
 
 
-def _wait_for_version(app, want, seconds):
+def _wait_for_version(app_id, part, seconds):
     end = time.time() + seconds
     while time.time() < end:
         time.sleep(1.5)
-        ok, v = _has_version(app["package"], want)
-        if ok:
+        if _has_version(part["package"], part["version"])[0]:
             return True
         with _lock:
-            j = _jobs.get(app["id"])
+            j = _jobs.get(app_id)
             if j is None or j.get("cancel"):
                 return False
     return False
@@ -527,46 +756,60 @@ def _wait_for_version(app, want, seconds):
 def _install_worker(app_id):
     app = _app(app_id)
     try:
-        rel = _releases.get(app["repo"]) or {}
-        asset = rel.get("asset")
-        if not asset:
-            rel = _fetch_release(app)
+        _installed.update(installed_versions(_all_packages()))
+        plan = _releases.get(app_id) or {}
+        if not plan.get("parts"):
+            plan = _plan(app)
             with _lock:
-                _releases[app["repo"]] = rel
-            asset = rel.get("asset")
-        if not asset:
-            raise IOError("No package for this phone in the latest release")
-        want = asset["version"]
-        log("%s: installing %s (%s)" % (app_id, asset["name"], asset["url"]))
-        path = _download(app, asset)
+                _releases[app_id] = plan
+        parts = _todo(plan)
+        if not parts:
+            if not plan.get("parts"):
+                raise IOError(plan.get("why") or "No package for this phone in the latest release")
+            _end_job(app_id, True, "")
+            return
+        log("%s: installing %s" % (app_id, ", ".join("%s %s" % (p["package"], p["version"]) for p in parts)))
+        total = sum(p.get("size") or 0 for p in parts)
+        _job(app_id, stage="download", pct=0, steps=len(parts))
+        paths, done = [], 0
+        for p in parts:
+            log("%s: download %s" % (app_id, p["url"]))
+            paths.append(_download(app_id, p, done, total))
+            done += p.get("size") or 0
         method = _settings.get("method", "auto")
         if method == "auto" and _settings.get("works") == "installer":
             method = "installer"
         if method in ("auto", "pkcon"):
-            if _try_pkcon(app, path, want):
+            if _try_pkcon(app_id, paths, parts):
                 _settings["works"] = "pkcon"
                 _save_settings()
-                log("%s: installed %s quietly" % (app_id, want))
-                _cleanup(path)
+                log("%s: installed quietly" % app_id)
+                for x in paths:
+                    _cleanup(x)
                 _end_job(app_id, True, "")
                 return
             if method == "pkcon":
                 raise IOError("The phone refused the quiet install (see Install log)")
-        # hand the file to Sailfish's installer: the QML side opens it, the
-        # person taps Install, and we wait for rpm to show the new version
-        log("%s: handing %s to the Sailfish installer" % (app_id, path))
-        _job(app_id, stage="confirm", pct=-1, file=path)
-        if _wait_for_version(app, want, 600):
-            _settings["works"] = "installer"
-            _save_settings()
-            log("%s: installed %s through the Sailfish installer" % (app_id, want))
+        # hand the files to Sailfish's installer one at a time, libraries first:
+        # the QML side opens each, the person taps Install, we wait for rpm
+        n = len(parts)
+        for i, (p, path) in enumerate(zip(parts, paths)):
+            if _has_version(p["package"], p["version"])[0]:
+                continue
+            log("%s: handing %s to the Sailfish installer (%d of %d)" % (app_id, path, i + 1, n))
+            _job(app_id, stage="confirm", pct=-1, file=path, step=i + 1, steps=n, part=p["package"])
+            if not _wait_for_version(app_id, p, 600):
+                with _lock:
+                    cancelled = (_jobs.get(app_id) or {}).get("cancel")
+                log("%s: %s" % (app_id, "cancelled" if cancelled else
+                                "%s not installed after 10 minutes" % p["package"]))
+                _end_job(app_id, False, "" if cancelled else "Not installed")
+                return
             _cleanup(path)
-            _end_job(app_id, True, "")
-        else:
-            with _lock:
-                cancelled = (_jobs.get(app_id) or {}).get("cancel")
-            log("%s: %s" % (app_id, "cancelled" if cancelled else "no new version after 10 minutes"))
-            _end_job(app_id, False, "" if cancelled else "Not installed")
+        _settings["works"] = "installer"
+        _save_settings()
+        log("%s: installed through the Sailfish installer" % app_id)
+        _end_job(app_id, True, "")
     except Exception as e:
         import traceback
         log("%s: failed: %s" % (app_id, traceback.format_exc().strip().splitlines()[-1]))
