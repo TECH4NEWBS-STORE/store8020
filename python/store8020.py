@@ -29,7 +29,7 @@ except ImportError:  # allows testing outside the app
             print("send", *args)
     pyotherside = _Stub()
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 PACKAGE = "harbour-store8020"
 UA = "Store8020/%s (Sailfish OS; Commodore Callback 8020)" % VERSION
 OWNER_REPO = "TECH4NEWBS-STORE/store8020"
@@ -87,7 +87,7 @@ def _save_settings():
 
 def _save_cache():
     _write_json(os.path.join(CACHE_DIR, "state.json"),
-                {"catalog": _catalog, "plans": _releases, "etags": _etags})
+                {"storeVersion": VERSION, "catalog": _catalog, "plans": _releases, "etags": _etags})
 
 
 def log(msg):
@@ -133,6 +133,11 @@ def _load():
         if k in s:
             _settings[k] = s[k]
     c = _read_json(os.path.join(CACHE_DIR, "state.json"), {})
+    if c.get("storeVersion") != VERSION:
+        # written by another version of the store (which may have read the app
+        # list differently): start from the bundled list and check again at once
+        c = {"etags": c.get("etags") or {}}
+        _settings["lastCheck"] = 0
     _catalog = c.get("catalog") or _bundled_catalog()
     _releases = c.get("plans") or {}
     _etags = c.get("etags") or {}

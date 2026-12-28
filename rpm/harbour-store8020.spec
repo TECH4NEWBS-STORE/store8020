@@ -1,6 +1,6 @@
 Name:       harbour-store8020
 Summary:    App Store for the Commodore Callback 8020 apps
-Version:    0.2.0
+Version:    0.2.1
 Release:    1
 License:    MIT
 BuildArch:  noarch
@@ -45,6 +45,9 @@ done
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Mon Dec 28 2026 Store8020 - 0.2.1-1
+- After an upgrade, check again at once instead of showing the older store's app list
+
 * Mon Dec 28 2026 Store8020 - 0.2.0-1
 - Apps from Chum, the Sailfish community repository, with the libraries they need
 - First Chum app: Pure Maps (with mapboxgl-qml, qmaplibregl, s2geometry)
