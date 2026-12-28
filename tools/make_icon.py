@@ -1,6 +1,6 @@
 # Store8020 launcher icon in the stock Sailfish OS style (like the other 8020 apps):
 # a circle with one square corner, soft diagonal gradient, pale inner disc and a
-# muted, flat glyph (shopping bag with a download arrow). Drawn large, scaled down.
+# muted, flat glyph (shopping bag with a download arrow) on yellow #fccc19. Drawn large, scaled down.
 # Writes icons/<size>.png, qml/images/store.png (cover) and logo-preview.png.
 import os
 import sys
@@ -10,13 +10,13 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else "."
 S = 1032            # 86 * 12
 K = S / 86.0        # template units -> pixels
 
-OUTER_TL = (92, 214, 190)   # light teal, top-left
-OUTER_BR = (18, 128, 132)   # deep teal, bottom-right
-INNER_TL = (226, 248, 242)
-INNER_BR = (196, 232, 224)
-GLYPH = (52, 104, 112)      # muted slate teal
-GLYPH_SHADE = (34, 76, 84)
-ARROW = (236, 250, 246)
+OUTER_TL = (255, 226, 102)  # light yellow, top-left
+OUTER_BR = (236, 172, 0)    # deep golden yellow, bottom-right (base colour #fccc19 sits in between)
+INNER_TL = (255, 251, 234)
+INNER_BR = (252, 238, 196)
+GLYPH = (112, 84, 28)       # muted warm brown, like the stock glyphs
+GLYPH_SHADE = (84, 60, 16)
+ARROW = (255, 246, 214)
 
 
 def gradient(size, c0, c1):

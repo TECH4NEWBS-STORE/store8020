@@ -28,7 +28,7 @@ except ImportError:  # allows testing outside the app
             print("send", *args)
     pyotherside = _Stub()
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 PACKAGE = "harbour-store8020"
 UA = "Store8020/%s (Sailfish OS; Commodore Callback 8020)" % VERSION
 OWNER_REPO = "TECH4NEWBS-STORE/store8020"

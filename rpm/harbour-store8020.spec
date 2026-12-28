@@ -1,6 +1,6 @@
 Name:       harbour-store8020
 Summary:    App Store for the Commodore Callback 8020 apps
-Version:    0.1.0
+Version:    0.1.1
 Release:    1
 License:    MIT
 BuildArch:  noarch
@@ -45,5 +45,8 @@ done
 %{_datadir}/icons/hicolor/*/apps/%{name}.png
 
 %changelog
+* Mon Dec 28 2026 Store8020 - 0.1.1-1
+- Yellow icon (#fccc19) with the same soft gradient as the other 8020 apps
+
 * Mon Dec 28 2026 Store8020 - 0.1.0-1
 - First test build: install and update Weather, Podcasts, Music and Tasks from GitHub
