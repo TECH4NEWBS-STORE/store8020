@@ -38,6 +38,15 @@
       "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/tasks8020/main/icons/172.png"
     },
     {
+      "id": "localsend8020",
+      "name": "LocalSend",
+      "package": "harbour-localsend8020",
+      "repo": "TECH4NEWBS-STORE/localsend8020",
+      "summary": "Share files with nearby phones and computers",
+      "description": "Send and receive files, photos and messages with the LocalSend apps on Android, iPhone, Windows, macOS and Linux over your Wi-Fi. Unofficial client, not affiliated with the LocalSend project (localsend.org).",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/localsend8020/main/icons/172.png"
+    },
+    {
       "id": "puremaps",
       "name": "Pure Maps",
       "package": "harbour-pure-maps",
