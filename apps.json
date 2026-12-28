@@ -47,14 +47,13 @@
       "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/localsend8020/main/icons/172.png"
     },
     {
-      "id": "puremaps",
-      "name": "Pure Maps",
-      "package": "harbour-pure-maps",
-      "source": "chum",
-      "summary": "Maps, search and turn-by-turn navigation",
-      "description": "Full-featured maps and navigation by rinigus: explore maps, search for addresses and places, get routes with voice guidance. Uses online map services, or offline maps with OSM Scout Server. Installed from Chum, the Sailfish community repository, together with the map libraries it needs.",
-      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/store8020/main/icons/apps/puremaps.png",
-      "homepage": "https://github.com/rinigus/pure-maps"
+      "id": "maps8020",
+      "name": "Maps",
+      "package": "harbour-maps8020",
+      "repo": "TECH4NEWBS-STORE/maps8020",
+      "summary": "Offline maps and directions",
+      "description": "OpenStreetMap made for the D-pad and number keys. Download maps of your area, a state or a country, and get directions by car, on foot or by bike, on the map or as a written list. Basic mode shows one big arrow and one sentence.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/maps8020/main/icons/172.png"
     },
     {
       "id": "store8020",

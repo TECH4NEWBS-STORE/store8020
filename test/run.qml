@@ -38,7 +38,7 @@ Item {
             compare(cur().items.get(cur().list.currentIndex).itemId, id)
         }
 
-        function test_flow() {
+        function start() {
             appLoader.active = true
             tv(function () { return appLoader.status === Loader.Ready && ps().depth === 1 }, 5000)
             tv(function () { return Store.ready }, 10000)
@@ -46,6 +46,39 @@ Item {
             tv(function () { return Store.checking }, 5000)
             tv(function () { return !Store.checking }, 60000)
             wait(800)
+        }
+
+        // Run on its own (run.sh starts both at the same time), with test/chum-app.json in the list.
+        function test_chum() {
+            start()
+            // ----- Pure Maps from Chum: app + the libraries the phone lacks -----
+            // (s2geometry is already "installed", so 3 packages; installer path, one prompt each)
+            var pm = app("puremaps")
+            console.warn("### puremaps " + pm.status + " " + pm.latest + " " + JSON.stringify(pm.parts))
+            compare(pm.status, "get")
+            compare(pm.parts.length, 4)
+            compare(pm.parts[pm.parts.length - 1].package, "harbour-pure-maps")
+            var need = 0
+            for (var q = 0; q < pm.parts.length; q++) if (pm.parts[q].needed) need++
+            compare(need, 3)
+            goRow("puremaps")
+            keyClick(Qt.Key_Return); wait(500)
+            log("puremaps page"); snap("puremaps-page")
+            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); wait(300); snap("puremaps-packages")
+            for (var u = 0; u < 6 && cur().sel !== 0; u++) { keyClick(Qt.Key_Up); wait(250) }
+            compare(cur().sel, 0)
+            keyClick(Qt.Key_Return)
+            tv(function () { return app("puremaps").job && app("puremaps").job.stage === "confirm" && app("puremaps").job.step === 2 }, 120000)
+            wait(200); snap("puremaps-step2")
+            tv(function () { return !app("puremaps").job }, 60000)
+            wait(300)
+            compare(app("puremaps").status, "current")
+            log("puremaps done " + JSON.stringify(cur().actions)); snap("puremaps-installed")
+            keyClick(Qt.Key_Left); wait(500)
+        }
+
+        function test_flow() {
+            start()
             log("home " + rowIds())
             snap("home")
             compare(app("weather8020").status, "update")
@@ -54,6 +87,19 @@ Item {
             compare(app("tasks8020").status, "get")
             compare(rowIds().split(",")[0], "all")
             verify(app("tasks8020").size > 0, "tasks has an aarch64 package")
+
+            // ----- Maps is in the list with its aarch64 package, Pure Maps isn't -----
+            compare(app("maps8020").status, "get")
+            verify(app("maps8020").size > 0, "maps has an aarch64 package")
+            compare(rowIds().indexOf("puremaps"), -1)
+            goRow("maps8020")
+            keyClick(Qt.Key_Return); wait(500)
+            log("maps page"); snap("maps-page")
+            keyClick(Qt.Key_Return)
+            tv(function () { return !!app("maps8020").job }, 3000)
+            tv(function () { return !app("maps8020").job }, 60000)
+            compare(app("maps8020").status, "current")
+            keyClick(Qt.Key_Left); wait(500)
 
             // ----- Music: open its page, OK installs quietly (pkcon allowed) -----
             goRow("music8020")
@@ -108,31 +154,6 @@ Item {
             compare(Store.updates, 0)
             compare(rowIds().indexOf("all"), -1)
             snap("all-current")
-
-            // ----- Pure Maps from Chum: app + the libraries the phone lacks -----
-            // (s2geometry is already "installed", so 3 packages; installer path, one prompt each)
-            var pm = app("puremaps")
-            console.warn("### puremaps " + pm.status + " " + pm.latest + " " + JSON.stringify(pm.parts))
-            compare(pm.status, "get")
-            compare(pm.parts.length, 4)
-            compare(pm.parts[pm.parts.length - 1].package, "harbour-pure-maps")
-            var need = 0
-            for (var q = 0; q < pm.parts.length; q++) if (pm.parts[q].needed) need++
-            compare(need, 3)
-            goRow("puremaps")
-            keyClick(Qt.Key_Return); wait(500)
-            log("puremaps page"); snap("puremaps-page")
-            keyClick(Qt.Key_Down); keyClick(Qt.Key_Down); wait(300); snap("puremaps-packages")
-            for (var u = 0; u < 6 && cur().sel !== 0; u++) { keyClick(Qt.Key_Up); wait(250) }
-            compare(cur().sel, 0)
-            keyClick(Qt.Key_Return)
-            tv(function () { return app("puremaps").job && app("puremaps").job.stage === "confirm" && app("puremaps").job.step === 2 }, 120000)
-            wait(200); snap("puremaps-step2")
-            tv(function () { return !app("puremaps").job }, 60000)
-            wait(300)
-            compare(app("puremaps").status, "current")
-            log("puremaps done " + JSON.stringify(cur().actions)); snap("puremaps-installed")
-            keyClick(Qt.Key_Left); wait(500)
 
             // ----- Back on the home screen is left to Sailfish (not accepted) -----
             keyClick(Qt.Key_Escape); wait(400)

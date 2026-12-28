@@ -4,9 +4,10 @@
 
 An app store for the Commodore Callback 8020 (Sailfish OS, 480×640, D-pad). It installs
 [Weather](https://github.com/TECH4NEWBS-STORE/weather8020), [Podcasts](https://github.com/TECH4NEWBS-STORE/pod8020),
-[Music](https://github.com/TECH4NEWBS-STORE/music8020), [Tasks](https://github.com/TECH4NEWBS-STORE/tasks8020) and
-[LocalSend](https://github.com/TECH4NEWBS-STORE/localsend8020) straight from their GitHub releases, plus community apps such as [Pure Maps](https://github.com/rinigus/pure-maps)
-from [Chum](https://github.com/sailfishos-chum), checks for updates and updates them, and itself, with one press.
+[Music](https://github.com/TECH4NEWBS-STORE/music8020), [Tasks](https://github.com/TECH4NEWBS-STORE/tasks8020),
+[LocalSend](https://github.com/TECH4NEWBS-STORE/localsend8020) and [Maps](https://github.com/TECH4NEWBS-STORE/maps8020)
+straight from their GitHub releases, checks for updates and updates them, and itself, with one press.
+It can also install community apps from [Chum](https://github.com/sailfishos-chum); none are listed at the moment.
 QML + PyOtherSide.
 
 <p>
@@ -31,8 +32,7 @@ after that the App Store updates itself.
   GitHub's 60-requests-an-hour limit.
 - Chum apps (`"source": "chum"`): the store reads the phone's Sailfish OS version, downloads the package list of
   `repo.sailfishos.org/obs/sailfishos:/chum/<major.minor>_<arch>/` (again only when it changed) and works out which of
-  the app's libraries from Chum the phone is missing. Pure Maps, for example, comes with `mapboxgl-qml`, `qmaplibregl`
-  and `s2geometry`. Downloads are checked against the repository's SHA-256 sums. Libraries the phone has from Jolla's
+  the app's libraries from Chum the phone is missing. Downloads are checked against the repository's SHA-256 sums. Libraries the phone has from Jolla's
   own repositories are left alone.
 - The installed version comes from `rpm -q`.
 - Installing: first quietly with `pkcon install-local`. If the phone refuses that, the RPM is handed to
@@ -50,14 +50,15 @@ Up/Down move · OK open the app's page (OK again installs) · 5 check GitHub · 
 - From GitHub releases: an entry in `apps.json` with `id`, `name`, `package`, `repo`, `summary`, `description`, `icon`;
   the releases must carry the RPM as an asset named `<package>-<version>-<release>.<arch>.rpm`.
 - From Chum: the same without `repo`, with `"source": "chum"` (and `homepage`). The icon must be a PNG; for apps
-  that only publish an SVG, a rendered copy lives in `icons/apps/` (also bundled in `qml/images/apps/`).
+  that only publish an SVG, put a rendered copy in `icons/apps/` (and in `qml/images/apps/`).
 - Store 0.1.x ignores entries without `repo`, so Chum entries don't confuse older stores.
 
 ## Build / test
 - `./build.sh` → `dist/harbour-store8020-<version>-1.noarch.rpm` (podman, Fedora image with rpm-build).
   Version lives in `rpm/harbour-store8020.spec` and `python/store8020.py` (the build checks they match).
 - `test/run.sh` runs the whole flow headless in a Qt 5.6 + PyOtherSide container against the real GitHub
-  releases, with `rpm`, `pkcon` and the Sailfish installer faked (`test/fake`). Screenshots in `test/out/`.
+  releases, with `rpm`, `pkcon` and the Sailfish installer faked (`test/fake`). The Chum part uses Pure Maps
+  (`test/chum-app.json`, not in the live list). Screenshots in `test/out/<part>/`.
 - `tools/make_icon.py` draws the icon.
 
 MIT license.
