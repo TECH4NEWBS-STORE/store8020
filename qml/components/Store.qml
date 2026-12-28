@@ -183,6 +183,7 @@ Item {
     function sourceText(a) {
         if (!a) return ""
         if (a.source === "chum") return qsTr("From Chum, the Sailfish community repository")
+            + (a.builtFor ? qsTr(" (built for Sailfish OS %1, Chum has no %2 folder yet)").arg(a.builtFor).arg(os) : "")
         if (a.source === "repo") return qsTr("From its own package repository")
         return qsTr("From GitHub releases")
     }

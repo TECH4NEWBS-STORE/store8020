@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 mkdir -p out && rm -f out/*.png out/log.txt
 podman run --rm -v "$PWD":/t:Z -v "$PWD/out":/out:Z -w /t \
   -e LANG=C.UTF-8 -e SSL_CERT_FILE=/t/ca.pem -e STORE8020_DATA=/tmp/d -e STORE8020_CACHE=/tmp/c \
-  -e STORE8020_ARCH=aarch64 -e STORE8020_OSVER=5.1.0.11 -e STORE8020_CATALOG=/t/python/apps.json -e FAKE_DIR=/tmp/fake -e FAKE_REFUSE=tasks8020 \
+  -e STORE8020_ARCH=aarch64 -e STORE8020_OSVER=5.3.0.27 -e STORE8020_CATALOG=/t/python/apps.json -e FAKE_DIR=/tmp/fake -e FAKE_REFUSE=tasks8020 \
   -e PATH=/t/fake:/usr/local/bin:/usr/bin:/bin \
   localhost/pod8020-qt56 sh -c "dbus-uuidgen > /etc/machine-id; mkdir -p /tmp/fake; \
     printf 'harbour-weather8020 0.1.1-1\nharbour-pod8020 0.1.9-1\ns2geometry 0.11.1-1.3.1.bso\n' > /tmp/fake/db; \

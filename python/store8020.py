@@ -29,7 +29,7 @@ except ImportError:  # allows testing outside the app
             print("send", *args)
     pyotherside = _Stub()
 
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 PACKAGE = "harbour-store8020"
 UA = "Store8020/%s (Sailfish OS; Commodore Callback 8020)" % VERSION
 OWNER_REPO = "TECH4NEWBS-STORE/store8020"
@@ -343,16 +343,26 @@ def os_release():
     return ".".join(parts[:2]) if len(parts) >= 2 else v
 
 
-def _repo_url(app):
-    if app.get("source") == "chum":
-        tpl = CHUM
-    else:
-        tpl = app.get("url", "")
+def _repo_urls(app):
+    """Repository folders to try, newest first: this Sailfish OS version, then older
+    ones. A new Sailfish release often comes before Chum opens a folder for it,
+    and the previous release's builds normally run fine on it."""
+    tpl = CHUM if app.get("source") == "chum" else app.get("url", "")
     rel = os_release()
     if not rel:
         raise IOError("Unknown Sailfish OS version")
-    url = tpl.replace("{release}", rel).replace("{arch}", ARCH)
-    return url if url.endswith("/") else url + "/"
+    out = []
+    try:
+        major, minor = [int(x) for x in rel.split(".")[:2]]
+        versions = ["%d.%d" % (major, m) for m in range(minor, -1, -1)]
+    except ValueError:
+        versions = [rel]
+    if "{release}" not in tpl:
+        versions = versions[:1]
+    for v in versions[:4]:
+        url = tpl.replace("{release}", v).replace("{arch}", ARCH)
+        out.append((v, url if url.endswith("/") else url + "/"))
+    return out
 
 
 def _parse_primary(data):
@@ -429,13 +439,17 @@ def _phone_provides(cap):
 
 
 def _repo_plan(app):
-    url = _repo_url(app)
-    try:
-        idx = _repo_index(url)
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return {"missing": True, "why": "No repository for Sailfish OS %s" % os_release()}
-        raise
+    idx, url, built_for = None, "", ""
+    for v, u in _repo_urls(app):
+        try:
+            idx = _repo_index(u)
+            url, built_for = u, v
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+    if idx is None:
+        return {"missing": True, "why": "No repository for Sailfish OS %s" % os_release()}
     pkgs, prov = idx["pkgs"], idx["prov"]
     main = pkgs.get(app["package"])
     if not main:
@@ -469,6 +483,7 @@ def _repo_plan(app):
                       "size": p["size"], "version": p["version"], "arch": p["arch"], "sha256": p["sha256"]})
     return {
         "source": app.get("source", "rpmmd"), "repoUrl": url,
+        "builtFor": built_for if built_for != os_release() else "",
         "tag": main["version"], "notes": "",
         "published": time.strftime("%Y-%m-%d", time.gmtime(main["built"])) if main.get("built") else "",
         "page": app.get("homepage") or main.get("url", ""),
@@ -571,7 +586,7 @@ def _app_state(app):
         "installed": shown_inst,
         "latest": shown_latest, "tag": plan.get("tag", ""), "notes": plan.get("notes", ""),
         "published": (plan.get("published") or "")[:10], "page": plan.get("page", "") or app.get("homepage", ""),
-        "why": plan.get("why", ""),
+        "why": plan.get("why", ""), "builtFor": plan.get("builtFor", ""),
         "size": sum(p["size"] for p in (todo if inst else parts)),
         "parts": [{"package": p["package"], "version": _display(p["version"], repo),
                    "size": p["size"], "needed": p in todo} for p in parts],
