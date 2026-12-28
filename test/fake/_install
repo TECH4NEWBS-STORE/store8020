@@ -1,0 +1,6 @@
+#!/bin/sh
+# records harbour-x-1.2.3-1.noarch.rpm as installed in $FAKE_DIR/db
+b=$(basename "$1" .rpm); b=${b%.*}            # drop .arch
+rel=${b##*-}; rest=${b%-*}; ver=${rest##*-}; name=${rest%-*}
+grep -v "^$name " "$FAKE_DIR/db" > "$FAKE_DIR/db.new" 2>/dev/null; mv "$FAKE_DIR/db.new" "$FAKE_DIR/db"
+echo "$name $ver-$rel" >> "$FAKE_DIR/db"

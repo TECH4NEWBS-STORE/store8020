@@ -1,0 +1,8 @@
+#!/bin/sh
+# Fake pkcon: "pkcon -y -p install-local FILE". Refuses when $FAKE_DIR/pkcon_fail exists or the file matches $FAKE_REFUSE.
+for a in "$@"; do f="$a"; done
+echo "pkcon $*" >> "$FAKE_DIR/calls"
+if [ -e "$FAKE_DIR/pkcon_fail" ] || { [ -n "$FAKE_REFUSE" ] && echo "$f" | grep -q "$FAKE_REFUSE"; }; then echo "Fatal error: Not authorized"; exit 1; fi
+sh "$(dirname "$0")/_install" "$f"
+echo "Installing   [=========================]"
+echo "Finished     [=========================]"

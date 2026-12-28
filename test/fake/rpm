@@ -1,0 +1,9 @@
+#!/bin/sh
+# Fake rpm for the test: "rpm -q --qf FMT pkg..." answers from $FAKE_DIR/db ("name version-release" lines).
+shift; shift; shift   # -q --qf FMT
+rc=0
+for p in "$@"; do
+  line=$(grep "^$p " "$FAKE_DIR/db" 2>/dev/null | tail -1)
+  if [ -n "$line" ]; then echo "$line"; else echo "package $p is not installed" >&2; rc=1; fi
+done
+exit $rc

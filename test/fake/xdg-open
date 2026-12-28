@@ -1,0 +1,6 @@
+#!/bin/sh
+# Fake Sailfish installer: "installs" the RPM 2 s after it is opened (the person tapping Install).
+echo "xdg-open $*" >> "$FAKE_DIR/calls"
+f=$(echo "$1" | sed 's|^file://||')
+( sleep 2; sh "$(dirname "$0")/_install" "$f" ) >/dev/null 2>&1 &
+exit 0

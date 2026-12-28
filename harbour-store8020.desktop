@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Name=App Store
+Comment=Installs and updates the Callback 8020 apps
+Icon=harbour-store8020
+Exec=/usr/bin/sailfish-qml harbour-store8020
+
+# Installing packages (pkcon / the Sailfish installer) and reading the rpm
+# database don't work inside the Sailjail sandbox, like Storeman and Chum.
+[X-Sailjail]
+Sandboxing=Disabled
+OrganizationName=org.store8020
+ApplicationName=harbour-store8020

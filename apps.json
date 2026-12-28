@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "apps": [
+    {
+      "id": "weather8020",
+      "name": "Weather",
+      "package": "harbour-weather8020",
+      "repo": "TECH4NEWBS-STORE/weather8020",
+      "summary": "Forecasts, air quality and weather warnings",
+      "description": "Current weather, hourly and 10-day forecasts, air quality, wind and official weather warnings. Data from Open-Meteo, no account needed.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/weather8020/main/icons/172.png"
+    },
+    {
+      "id": "pod8020",
+      "name": "Podcasts",
+      "package": "harbour-pod8020",
+      "repo": "TECH4NEWBS-STORE/pod8020",
+      "summary": "Find, subscribe, stream and download podcasts",
+      "description": "Search podcasts and top charts, subscribe, stream or download episodes and listen with the phone closed.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/pod8020/main/icons/172.png"
+    },
+    {
+      "id": "music8020",
+      "name": "Music",
+      "package": "harbour-music8020",
+      "repo": "TECH4NEWBS-STORE/music8020",
+      "summary": "Music from the phone, Subsonic, Navidrome or Jellyfin",
+      "description": "Play music stored on the phone or SD card, or stream from a Subsonic, Navidrome or Jellyfin server. Download songs, albums and playlists.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/music8020/main/icons/172.png"
+    },
+    {
+      "id": "tasks8020",
+      "name": "Tasks",
+      "package": "harbour-tasks8020",
+      "repo": "TECH4NEWBS-STORE/tasks8020",
+      "summary": "To-do lists synced over CalDAV (Nextcloud)",
+      "description": "Tick off and add tasks with the keypad. Syncs with Nextcloud or any CalDAV server, using the phone's account or a login of its own.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/tasks8020/main/icons/172.png"
+    },
+    {
+      "id": "store8020",
+      "name": "App Store",
+      "package": "harbour-store8020",
+      "repo": "TECH4NEWBS-STORE/store8020",
+      "summary": "This app: installs and updates the apps above",
+      "description": "Installs the apps made for the Commodore Callback 8020 straight from GitHub and keeps them, and itself, up to date.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/store8020/main/icons/172.png",
+      "self": true
+    }
+  ]
+}
