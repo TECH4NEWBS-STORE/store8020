@@ -99,6 +99,17 @@ Item {
             tv(function () { return !!app("maps8020").job }, 3000)
             tv(function () { return !app("maps8020").job }, 60000)
             compare(app("maps8020").status, "current")
+            // ----- Faces, a noarch package -----
+            compare(app("faces8020").status, "get")
+            verify(app("faces8020").size > 0, "faces has a package")
+            keyClick(Qt.Key_Left); wait(500)
+            goRow("faces8020")
+            keyClick(Qt.Key_Return); wait(500)
+            log("faces page"); snap("faces-page")
+            keyClick(Qt.Key_Return)
+            tv(function () { return !!app("faces8020").job }, 3000)
+            tv(function () { return !app("faces8020").job }, 60000)
+            compare(app("faces8020").status, "current")
             keyClick(Qt.Key_Left); wait(500)
 
             // ----- Music: open its page, OK installs quietly (pkcon allowed) -----

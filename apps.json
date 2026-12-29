@@ -56,6 +56,15 @@
       "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/maps8020/main/icons/172.png"
     },
     {
+      "id": "faces8020",
+      "name": "Faces",
+      "package": "harbour-faces8020",
+      "repo": "TECH4NEWBS-STORE/faces8020",
+      "summary": "New looks for the front screen",
+      "description": "42 clock faces for the front screen, from minimalist to very retro, each with its own colors, fonts, date, time and battery styles to change. Also a game that plays itself, a day and night world map, the moon and live system stats. The original screen is always one press away.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/faces8020/main/icons/172.png"
+    },
+    {
       "id": "store8020",
       "name": "App Store",
       "package": "harbour-store8020",

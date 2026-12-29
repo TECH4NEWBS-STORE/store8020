@@ -5,7 +5,8 @@
 An app store for the Commodore Callback 8020 (Sailfish OS, 480×640, D-pad). It installs
 [Weather](https://github.com/TECH4NEWBS-STORE/weather8020), [Podcasts](https://github.com/TECH4NEWBS-STORE/pod8020),
 [Music](https://github.com/TECH4NEWBS-STORE/music8020), [Tasks](https://github.com/TECH4NEWBS-STORE/tasks8020),
-[LocalSend](https://github.com/TECH4NEWBS-STORE/localsend8020) and [Maps](https://github.com/TECH4NEWBS-STORE/maps8020)
+[LocalSend](https://github.com/TECH4NEWBS-STORE/localsend8020), [Maps](https://github.com/TECH4NEWBS-STORE/maps8020)
+and [Faces](https://github.com/TECH4NEWBS-STORE/faces8020)
 straight from their GitHub releases, checks for updates and updates them, and itself, with one press.
 It can also install community apps from [Chum](https://github.com/sailfishos-chum); none are listed at the moment.
 QML + PyOtherSide.
