@@ -65,6 +65,15 @@
       "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/faces8020/main/icons/172.png"
     },
     {
+      "id": "pigeon8020",
+      "name": "Pigeon",
+      "package": "harbour-pigeon8020",
+      "repo": "TECH4NEWBS-STORE/pigeon8020",
+      "summary": "Signal messages and calls (unofficial)",
+      "description": "Signal chats, groups, pictures, and voice and video calls with one person at a time, made for the keypad. Links to the Signal account on your main phone, so you need Signal there first. Unofficial, based on Whisperfish, not affiliated with Signal.",
+      "icon": "https://raw.githubusercontent.com/TECH4NEWBS-STORE/pigeon8020/main/callback/icons/172.png"
+    },
+    {
       "id": "store8020",
       "name": "App Store",
       "package": "harbour-store8020",

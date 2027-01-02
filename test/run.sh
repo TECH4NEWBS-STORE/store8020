@@ -15,7 +15,7 @@ part() {  # name, app list, app whose quiet install is refused
     -e STORE8020_ARCH=aarch64 -e STORE8020_OSVER=5.3.0.27 -e STORE8020_CATALOG="/t/python/$2" -e FAKE_DIR=/tmp/fake -e FAKE_REFUSE="$3" \
     -e PATH=/t/fake:/usr/local/bin:/usr/bin:/bin \
     localhost/pod8020-qt56 sh -c "dbus-uuidgen > /etc/machine-id; mkdir -p /tmp/fake; \
-      printf 'harbour-weather8020 0.1.1-1\nharbour-pod8020 0.1.9-1\ns2geometry 0.11.1-1.3.1.bso\n' > /tmp/fake/db; \
+      printf 'harbour-weather8020 0.1.1-1\nharbour-pod8020 0.1.9-1\ns2geometry 0.12.0-1.4.1.bso\n' > /tmp/fake/db; \
       printf 'libs2.so.0()(64bit) s2geometry\ns2geometry s2geometry\n' > /tmp/fake/provides; \
       mkdir -p /tmp/c /tmp/d; python3 -c 'import json,time; json.dump({\"catalog\": [a for a in json.load(open(\"/t/python/apps.json\"))[\"apps\"] if a.get(\"repo\")]}, open(\"/tmp/c/state.json\", \"w\")); json.dump({\"lastCheck\": int(time.time()) - 60}, open(\"/tmp/d/settings.json\", \"w\"))'; \
       timeout ${T:-600} xvfb-run -a -s \"-screen 0 1024x768x24 +extension GLX +render\" stdbuf -oL -eL \

@@ -112,6 +112,18 @@ Item {
             compare(app("faces8020").status, "current")
             keyClick(Qt.Key_Left); wait(500)
 
+            // ----- Pigeon -----
+            compare(app("pigeon8020").status, "get")
+            verify(app("pigeon8020").size > 0, "pigeon has an aarch64 package")
+            goRow("pigeon8020")
+            keyClick(Qt.Key_Return); wait(500)
+            log("pigeon page"); snap("pigeon-page")
+            keyClick(Qt.Key_Return)
+            tv(function () { return !!app("pigeon8020").job }, 3000)
+            tv(function () { return !app("pigeon8020").job }, 60000)
+            compare(app("pigeon8020").status, "current")
+            keyClick(Qt.Key_Left); wait(500)
+
             // ----- Music: open its page, OK installs quietly (pkcon allowed) -----
             goRow("music8020")
             keyClick(Qt.Key_Return); wait(500)
